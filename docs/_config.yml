@@ -1,0 +1,14 @@
+title: PFE by ORE
+description: Developer documentation for Potential Future Exposure (PFE) powered by ORE.
+remote_theme: just-the-docs/just-the-docs
+
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+
+relative_links:
+  enabled: true
+  collections: true
+
+search_enabled: true
+nav_sort: case_insensitive

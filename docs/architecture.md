@@ -1,0 +1,91 @@
+# System Architecture
+
+## High-Level Stack
+
+- **Frontend:** TypeScript web application
+- **API Bridge:** OpenAPI specification (typed contract & client generation between frontend and backend)
+- **Backend / Control Plane:** Python (FastAPI) orchestrating ORE runs and serving analytics
+- **Risk Engine:** ORE (Open Source Risk Engine) for pricing, Monte Carlo simulation, and PFE/exposure calculation
+- **Transactional Store:** SQLite (lightweight / single-node) or Postgres (multi-user / production) for trades, market data overrides, run manifests, and major summary outputs
+- **Analytical Store & Query Engine:** Parquet files + embedded **DuckDB** for immutable market data snapshots and exposure/valuation time series
+
+```mermaid
+flowchart LR
+    UI["TypeScript Frontend"] <-->|"OpenAPI (REST / JSON)"| API
+
+    subgraph BACKEND["Python Backend & ORE Worker"]
+        API["FastAPI Control Plane"] -->|"Materialize XML / txt & invoke"| ORE["ORE Engine (CLI / Python Bindings)"]
+        ORE -->|"CSV / in-memory reports"| API
+        API <-->|"In-process analytics"| DUCK["Embedded DuckDB"]
+    end
+
+    API -->|"Read/Write trades, overrides, manifests"| DB[("SQLite / Postgres")]
+    API -->|"Write exposure & MTM Parquet"| PQ[("Parquet Store (Local / S3 / R2)")]
+    DUCK -->|"Read Parquet"| PQ
+```
+
+## PFE Run Workflow (Activity View)
+
+```mermaid
+flowchart TD
+    START((Start)) --> SUBMIT["Submit PFE run (as-of snapshot, portfolio)"]
+
+    subgraph FE["TypeScript Frontend"]
+        SUBMIT
+        VIEW["View PFE / exposure & MTM results"]
+    end
+
+    subgraph PY["Python Backend & ORE Worker"]
+        INIT["Create run_manifest (status = running)"]
+        LOAD["Load active trades & overrides from DB; base quotes/fixings from Parquet"]
+        MAT["Merge overrides & materialize portfolio.xml, marketdata.txt, fixings.txt"]
+        EXEC["Run ORE Engine"]
+        OK{"ORE succeeded?"}
+        CONV["Convert ORE CSV / in-memory reports to Parquet"]
+        DONE_OK["Update run_manifest (status = succeeded) & major summaries"]
+        DONE_ERR["Update run_manifest (status = failed, error_log)"]
+    end
+
+    SUBMIT --> INIT --> LOAD --> MAT --> EXEC --> OK
+    OK -->|"Yes"| CONV --> DONE_OK --> VIEW --> STOP((End))
+    OK -->|"No"| DONE_ERR --> STOP
+```
+
+---
+
+## Core Components
+
+1. **TypeScript Frontend**
+   - Manages trade blotter, market data override editing, PFE run submission, and exposure visualization.
+   - Consumes a typed client generated from the backend's OpenAPI schema.
+
+2. **OpenAPI Bridge**
+   - Single source of truth for request/response models, validation, and type safety between TypeScript and Python.
+
+3. **Python Backend & ORE Orchestrator**
+   - Materializes active versioned trades (`portfolio.xml`, `netting.xml`) and merged market data (`marketdata.txt`, `fixings.txt`, `todaysmarket.xml`, `curveconfig.xml`) for each ORE run.
+   - Executes ORE and records run lineage (`run_manifests`) and major summary outputs.
+
+---
+
+## Storage & Query Layer
+
+### 1. Relational Store (SQLite / Postgres)
+- **Trades & Netting:** Common trade fields, `netting_set_id`, and instrument-specific payloads (see [data-schema.md](./data-schema.md)).
+- **Market Data Manifests & Overrides:** Tracks base snapshot URIs and stores manual quote overrides (`market_quote_overrides`) on top of immutable Parquet snapshots.
+- **Run Manifests & Major Outputs:** Tracks `run_id`, timestamps, input snapshot/trade versions, status, and top-level run summaries.
+- *SQLite vs. Postgres:* SQLite keeps local/single-node deployments zero-config; Postgres is preferred when you need concurrent multi-user writes, `JSONB` indexing, or bitemporal run lineage.
+
+### 2. Parquet + Embedded DuckDB
+- **No standalone query cluster needed:** **DuckDB** runs in-process inside the Python backend (like SQLite for analytics) and queries Parquet files directly (locally or via S3/R2 HTTP range requests).
+- **Market Data:** Immutable base snapshots (`quotes.parquet`, `fixings.parquet`) merged with relational overrides at run materialization time.
+- **Exposure & Valuation Outputs:** Granular run-scoped outputs (`MTM`, `PFE`, `EE`, `CVA` profiles) written as immutable Parquet files and aggregated/diffed via DuckDB.
+- **Bitemporality & Corrections:** Keep `run_manifests` in the relational store pointing to immutable run-scoped Parquet files (or adopt Apache Iceberg / Delta Lake later if external SQL/BI engines need direct lakehouse access).
+
+---
+
+## Related Docs
+
+- [Data Schema](./data-schema.md)
+- [ORE Concurrency & Dataflow DAG](./ORE%20concurrency/dataflow-dag.md)
+- [Security](./security/security.md)
