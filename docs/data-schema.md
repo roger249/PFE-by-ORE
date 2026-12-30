@@ -62,3 +62,29 @@ Uses an **immutable base + Postgres overlay** pattern:
 ### 3. Materialization for ORE
 
 At run time, the Python worker merges the base `quotes.parquet` with `market_quote_overrides` (`base LEFT JOIN overrides`, where Postgres wins on matching `quote_key`) and materializes `marketdata.txt`, `fixings.txt`, and XML configs for ORE.
+
+---
+
+## Netting Sets & CSA Agreements
+
+PFE is aggregated at the **netting-set** level rather than per individual trade; every row in `trades` references a `netting_set_id`.
+
+### `netting_sets` Table (SQLite / Postgres)
+- `netting_set_id` (TEXT PK)
+- `counterparty_id` (TEXT, FK → `counterparties`)
+- `is_collateralized` (BOOLEAN)
+- `margin_period_of_risk` (TEXT, e.g. `2W` — MPOR)
+- `threshold_pay` / `threshold_receive` (DOUBLE PRECISION)
+- `mta_pay` / `mta_receive` (DOUBLE PRECISION — Minimum Transfer Amount)
+- `independent_amount` (DOUBLE PRECISION)
+- `csa_currency` (TEXT)
+- `margining_frequency` (TEXT, e.g. `1D`)
+- `updated_at` (TIMESTAMPTZ)
+
+At run time, active netting sets referenced by the portfolio are materialized into ORE's `netting.xml`.
+
+---
+
+## ORE Config Bundles
+
+Structural ORE XML templates (`ore.xml`, `simulation.xml`, `pricingengine.xml`, `todaysmarket.xml`, `curveconfig.xml`) are stored as immutable versioned bundles in Git / object storage keyed by `config_bundle_id` (content hash or semantic version). Each `run_manifests` row pins `config_bundle_id` (and optional per-run overrides such as `mc_paths`, `mc_seed`, or `time_grid`) for reproducibility.

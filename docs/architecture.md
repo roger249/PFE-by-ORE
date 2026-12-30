@@ -64,7 +64,29 @@ flowchart TD
 
 3. **Python Backend & ORE Orchestrator**
    - Materializes active versioned trades (`portfolio.xml`, `netting.xml`) and merged market data (`marketdata.txt`, `fixings.txt`, `todaysmarket.xml`, `curveconfig.xml`) for each ORE run.
-   - Executes ORE (single-node or distributed across ORE workers) and records run lineage (`run_manifests`) and major summary outputs.
+   - Executes ORE asynchronously via background workers and records run lineage (`run_manifests`) and major summary outputs.
+
+---
+
+## Async Run Execution & `run_manifests`
+
+ORE PFE simulations can take seconds to minutes—exceeding typical HTTP and PaaS reverse-proxy timeouts (30–60s). FastAPI therefore **never blocks on ORE execution**: `POST /runs` enqueues the job (`202 Accepted` with `run_id`), background workers execute it, and the TypeScript UI (or CI E2E suite) polls `GET /runs/{run_id}`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: "POST /runs"
+    queued --> running: "Worker claims job"
+    queued --> cancelled: "POST /runs/{id}/cancel"
+    running --> succeeded: "Parquet written & manifest finalized"
+    running --> failed: "ORE error / timeout"
+    running --> cancelled: "Cancellation signal"
+    succeeded --> [*]
+    failed --> [*]
+    cancelled --> [*]
+```
+
+- **`run_manifests` key fields:** `run_id`, `status`, `asof_ts`, `snapshot_id` (base Parquet cut), `override_hash`, `portfolio_cutoff`, `config_bundle_id`, `mc_seed` (for deterministic regression/E2E runs), `output_parquet_uri`, `log_uri`, `created_by`, `started_at`, `finished_at`.
+- **Reliability:** Support `Idempotency-Key` on `POST /runs`, worker `heartbeat_at` with stale-lock timeout recovery, and per-`run_id` scratch directories cleaned up after Parquet outputs and logs are persisted.
 
 ---
 
@@ -102,5 +124,6 @@ For larger portfolios, ORE execution scales out from a single worker process to 
 - [ORE Dataflow DAG & Memoization](./ORE%20concurrency/dataflow-dag.md)
 - [C++ Distributed Store (L1–L4)](./ORE%20concurrency/cpp-distributed-store.md)
 - [DAG and QuantLib Note](./ORE%20concurrency/DAG%20and%20QuantLib%20Note.md)
-- [Security](./security/security.md)
+- [CI/CD Pipeline Overview](./overview-cicd.md)
+- [Security Overview](./security/overview-security.md)
 - [Operation Procedure on Secrets](./security/operation-procedure-on-secrets.md)
