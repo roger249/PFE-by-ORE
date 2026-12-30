@@ -64,7 +64,18 @@ flowchart TD
 
 3. **Python Backend & ORE Orchestrator**
    - Materializes active versioned trades (`portfolio.xml`, `netting.xml`) and merged market data (`marketdata.txt`, `fixings.txt`, `todaysmarket.xml`, `curveconfig.xml`) for each ORE run.
-   - Executes ORE and records run lineage (`run_manifests`) and major summary outputs.
+   - Executes ORE (single-node or distributed across ORE workers) and records run lineage (`run_manifests`) and major summary outputs.
+
+---
+
+## ORE Concurrency & Distributed Execution
+
+For larger portfolios, ORE execution scales out from a single worker process to a multi-process / distributed architecture:
+
+- **Phase 1 — Multi-Process Exposure Concurrency:** Splits exposure simulation into independent trade-batch or counterparty-scoped jobs dispatched to ORE workers (via local SQLite queue, NATS JetStream, or AWS SQS / AWS Batch), then merges partial cubes for PFE/XVA post-processing ([dataflow-exposure-concurrency.md](./ORE%20concurrency/dataflow-exposure-concurrency.md)).
+- **Phase 2 — Dataflow DAG & Cross-Process Memoization:** Uses a content-addressed dataflow DAG in the ORE layer to deduplicate curves, models, and scenarios across workers via dehydrate/rehydrate codecs ([dataflow-dag.md](./ORE%20concurrency/dataflow-dag.md)) backed by the L1–L4 C++ distributed store ([cpp-distributed-store.md](./ORE%20concurrency/cpp-distributed-store.md)).
+- **Phase 3 — Persistent Analytical Store:** Persists cubes, exposures, and telemetry in Parquet and queries/merges them with embedded DuckDB.
+- **Deployment & Bindings Notes:** Worker compute sizing (AWS Batch / Spot / Fargate) and ORE-SWIG Python bindings ([DAG and QuantLib Note.md](./ORE%20concurrency/DAG%20and%20QuantLib%20Note.md)).
 
 ---
 
@@ -87,5 +98,9 @@ flowchart TD
 ## Related Docs
 
 - [Data Schema](./data-schema.md)
-- [ORE Concurrency & Dataflow DAG](./ORE%20concurrency/dataflow-dag.md)
+- [Multi-Process Exposure Concurrency](./ORE%20concurrency/dataflow-exposure-concurrency.md)
+- [ORE Dataflow DAG & Memoization](./ORE%20concurrency/dataflow-dag.md)
+- [C++ Distributed Store (L1–L4)](./ORE%20concurrency/cpp-distributed-store.md)
+- [DAG and QuantLib Note](./ORE%20concurrency/DAG%20and%20QuantLib%20Note.md)
 - [Security](./security/security.md)
+- [Operation Procedure on Secrets](./security/operation-procedure-on-secrets.md)
