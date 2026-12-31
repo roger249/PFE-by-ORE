@@ -117,6 +117,32 @@ For larger portfolios, ORE execution scales out from a single worker process to 
 
 ---
 
+## Licensing & Cost Overview
+
+### Open-Source Stack (Zero License Cost)
+
+| Component | License | Commercial / Proprietary Use |
+| --- | --- | --- |
+| **ORE & QuantLib** | Modified BSD (3-Clause) | Free, no copyleft |
+| **Ray (open-source)** | Apache 2.0 | Free (self-hosted on Mac mini / VMs / KubeRay) |
+| **FastAPI, PyJWT, DuckDB, Polars, TypeScript** | MIT | Free |
+| **Apache Parquet, PyArrow, OpenAPI** | Apache 2.0 | Free |
+| **SQLite / PostgreSQL** | Public Domain / PostgreSQL License | Free |
+| **SOPS / `age`** | MPL-2.0 (`sops`), BSD-3 (`age`) | Free (`sops` MPL-2.0 only applies if modifying & redistributing `sops` itself) |
+| **Jekyll & `just-the-docs`** | MIT | Free |
+
+### Cloud & SaaS Services
+
+| Service | Free Tier / Model | When You Pay |
+| --- | --- | --- |
+| **GitHub Pages & Actions** | Free for public repos; private repos include monthly free Actions minutes | Private repos needing **GitHub Pages** or **GitHub Environment required reviewers** require GitHub Team/Enterprise; extra Actions minutes |
+| **Auth0** | Free tier includes SPA login + **1,000 M2M tokens/month** | Exceeding 1,000 M2M tokens/month, high MAU, or enabling built-in dashboard User RBAC |
+| **Tailscale** | Free Personal plan (up to 3 users / 100 devices) | Team/multi-admin plans or enterprise ACL/audit features |
+| **Instabox / AWS EC2 / Batch** | Usage-based compute (or provider free tier) | Ongoing VM/container CPU, RAM, and egress |
+| **Object Storage (S3 / Cloudflare R2)** | R2 includes a free tier with zero egress fees; S3 is pay-per-GB | Storage volume, API requests, and (on S3) data egress |
+
+---
+
 ## Related Docs
 
 - [Data Schema](./data-schema.md)
@@ -124,6 +150,7 @@ For larger portfolios, ORE execution scales out from a single worker process to 
 - [ORE Dataflow DAG & Memoization](./ORE%20concurrency/dataflow-dag.md)
 - [C++ Distributed Store (L1–L4)](./ORE%20concurrency/cpp-distributed-store.md)
 - [DAG and QuantLib Note](./ORE%20concurrency/DAG%20and%20QuantLib%20Note.md)
+- [Distributed PFE with Ray (POC)](./ORE%20concurrency/pfe-with-ray.md)
 - [CI/CD Pipeline Overview](./overview-cicd.md)
 - [Security Overview](./security/overview-security.md)
 - [Operation Procedure on Secrets](./security/operation-procedure-on-secrets.md)

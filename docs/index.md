@@ -21,6 +21,7 @@ Welcome to the **PFE by ORE** documentation. This site is the starting point for
    - [Dataflow Exposure Concurrency](./ORE%20concurrency/dataflow-exposure-concurrency.md)
    - [C++ Distributed Store](./ORE%20concurrency/cpp-distributed-store.md)
    - [DAG and QuantLib Note](./ORE%20concurrency/DAG%20and%20QuantLib%20Note.md)
+   - [Distributed PFE with Ray (POC)](./ORE%20concurrency/pfe-with-ray.md)
 4. **CI/CD & Operations**
    - [CI/CD Pipeline Overview](./overview-cicd.md)
    - [Security Overview](./security/overview-security.md)
